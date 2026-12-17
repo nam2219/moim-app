@@ -153,17 +153,13 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 
   <section id="v-members" class="hide">
     <h2>회원 명단</h2>
-    <p class="mute">명단은 관리자 1명만 등록·삭제할 수 있고, 등록하면 모든 회원 화면의 ‘내 이름’ 선택과 참석 목록에 바로 반영됩니다.</p>
+    <p class="mute">누구나 명단을 추가·삭제할 수 있고, 등록하면 모든 회원 화면의 ‘내 이름’ 선택과 참석 목록에 바로 반영됩니다.</p>
     <div class="card">
       <p class="mute" id="memCount"></p>
       <div class="chips" id="memList"></div>
     </div>
-    <div class="card" id="adminBox">
-      <h3>관리자</h3>
-      <form id="pinForm" class="row"><input id="adminPin" type="password" autocomplete="current-password" placeholder="관리자 비밀번호" style="flex:1 1 200px" required><button class="b p" type="submit" id="pinBtn">관리자 로그인</button></form>
-      <p class="mute" id="pinHint"></p>
-      <form id="memForm" class="row hide" style="margin-top:12px"><input id="memName" maxlength="20" placeholder="추가할 이름" style="flex:1 1 200px" required><button class="b p" type="submit">명단에 추가</button></form>
-      <div class="row hide" id="adminTools" style="margin-top:12px"><button class="b sm" type="button" id="logoutBtn">관리자 로그아웃</button></div>
+    <div class="card">
+      <form id="memForm" class="row"><input id="memName" maxlength="20" placeholder="추가할 이름" style="flex:1 1 200px" required><button class="b p" type="submit">명단에 추가</button></form>
     </div>
   </section>
 </main>
@@ -240,7 +236,7 @@ async function boot(){
     rows = new Map(lsLoad().map(x => [x.id, x])); shared = false;
     $("modeBanner").textContent = "체험 모드: 공유 저장소에 연결하지 못해 이 기기에만 저장됩니다. 다른 회원에게는 보이지 않습니다.";
   }
-  render(); checkPin();
+  render();
 }
 
 /* ===== 데이터 조회 ===== */
@@ -368,7 +364,7 @@ function renderSeatSel(){
 }
 function renderMembers(){
   const list = members(); $("memCount").textContent = `등록 회원 ${list.length}명`;
-  const canEdit = !!adminPin || !shared;
+  const canEdit = true;
   $("memList").innerHTML = list.map(n => `<span class="chip">${esc(n)}${canEdit?` <button class="b sm" style="min-height:28px;padding:0 6px;border:0;background:none" data-act="delMem" data-n="${esc(n)}" aria-label="${esc(n)} 삭제">×</button>`:""}</span>`).join("") || '<span class="mute">등록된 회원이 없습니다. 관리자가 명단을 등록해 주세요.</span>';
 }
 
@@ -404,41 +400,7 @@ $("pollForm").addEventListener("submit", e => { e.preventDefault();
   put({id:uid("pl"), kind:"poll", data:{title:$("pTitle").value.trim(), opts, multi:$("pMulti").checked, closed:false, at:Date.now()}});
   e.target.reset(); $("pMulti").checked = true; toast("투표를 올렸습니다"); });
 
-/* 관리자: 비밀번호는 서버(DB 함수)에서 검사. 화면에는 메모리에만 보관 */
-let adminPin = "", hasPin = null;
-async function rpc(fn, body){
-  const r = await fetch(SUPA_URL + "/rest/v1/rpc/" + fn, {method:"POST", headers:H, body:JSON.stringify(body)});
-  const j = await r.json().catch(() => null);
-  if(!r.ok) throw new Error((j && j.message) || ("오류 " + r.status));
-  return j;
-}
-async function checkPin(){
-  if(!shared){ hasPin = false; } else { try { hasPin = await rpc("admin_has_pin", {}); } catch(e){ hasPin = null; } }
-  renderAdmin();
-}
-function renderAdmin(){
-  const on = !!adminPin || !shared;
-  $("pinForm").classList.toggle("hide", on); $("memForm").classList.toggle("hide", !on); $("adminTools").classList.toggle("hide", !adminPin);
-  $("pinBtn").textContent = hasPin === false ? "비밀번호 처음 설정" : "관리자 로그인";
-  $("pinHint").textContent = !shared ? "체험 모드에서는 비밀번호 없이 명단을 고칠 수 있습니다."
-    : hasPin === false ? "아직 관리자 비밀번호가 없습니다. 처음 설정한 사람이 관리자가 됩니다(6자 이상)." 
-    : adminPin ? "관리자 로그인 상태입니다. 이름 옆 × 로 삭제할 수 있습니다." : "5번 틀리면 10분간 잠깁니다.";
-  renderMembers();
-}
-$("pinForm").addEventListener("submit", async e => { e.preventDefault();
-  const pin = $("adminPin").value;
-  try {
-    if(hasPin === false){ await rpc("admin_set_pin", {new_pin:pin}); hasPin = true; toast("관리자 비밀번호를 설정했습니다"); }
-    else { const ok = await rpc("admin_verify", {pin}); if(!ok) throw new Error("관리자 비밀번호가 틀렸습니다"); toast("관리자 로그인"); }
-    adminPin = pin; $("adminPin").value = ""; renderAdmin();
-  } catch(err){ toast(err.message); }
-});
-$("logoutBtn").addEventListener("click", () => { adminPin = ""; renderAdmin(); });
-async function memberOp(n, add){
-  if(!shared){ add ? put({id:memId(n), kind:"member", data:{name:n}}) : del(memId(n)); return true; }
-  try { const ok = await rpc("admin_member", {pin:adminPin, member_name:n, do_add:add}); if(!ok) throw new Error("관리자 비밀번호가 틀렸습니다"); await refresh(); return true; }
-  catch(err){ toast(err.message); return false; }
-}
+async function memberOp(n, add){ add ? put({id:memId(n), kind:"member", data:{name:n}}) : del(memId(n)); return true; }
 $("memForm").addEventListener("submit", async e => { e.preventDefault();
   const n = $("memName").value.trim(); if(!n) return;
   if(members().includes(n)){ toast("이미 있는 이름입니다"); return; }
