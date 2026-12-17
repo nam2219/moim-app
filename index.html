@@ -333,7 +333,7 @@ function moneyHTML(m){
       ${names.map(n => { const d = dues[n], sum = d.reduce((a,x)=>a+x.per,0);
         return `<tr><td>${esc(n)}${n===me?" (나)":""}</td>${rs.map((_,i)=>{ const x = d.find(y=>y.r===i); return `<td class="num">${x?won(x.per)+(isPaid(m.id,i,n)?" ✓":""):"-"}</td>`; }).join("")}<td class="num"><b>${won(sum)}</b></td><td>${(() => { const all = d.every(x => isPaid(m.id, x.r, n));
           return n === me ? `<button class="b sm ${all?"on-yes":""}" data-act="payAll" data-n="${esc(n)}">${all?"완료":"입금"}</button>` : `<span class="${all?"chip paid":"mute"}">${all?"완료":"미입금"}</span>`; })()}</td></tr>`; }).join("")}
-      </tbody></table></div><p class="mute">‘입금’ 버튼은 맨 위 내 이름으로 고른 본인 줄에만 나옵니다. 합계 금액을 한 번에 보낸 뒤 ‘입금’을 누르면 모든 차수가 입금 완료로 바뀝니다. 다시 누르면 취소됩니다. ✓ = 입금 완료, 각 차수 정산자는 그 차수 금액을 내지 않습니다.${new Set(rs.map(r=>r.payer).filter(Boolean)).size > 1 ? " <b>차수마다 정산자가 달라서 합계를 한 사람에게 보내면 정산자끼리 따로 나눠야 합니다.</b>" : ""}</p>` : ""}
+      </tbody></table></div>` : ""}
     ${myDues.length ? `<div class="card" style="background:var(--soft);border:0;margin:12px 0 0"><b>내가 보낼 돈</b>${myDues.map(x=>`<div class="row between"><span>${x.r+1}차 → ${esc(x.payer||"정산자 미정")}</span><span>${won(x.per)} ${isPaid(m.id,x.r,me)?'<span class="chip paid">완료</span>':""}</span></div>`).join("")}<div class="row between" style="margin-top:6px"><b>합계</b><b>${won(myDues.reduce((a,x)=>a+x.per,0))}</b></div></div>` : ""}
   </div>`;
 }
