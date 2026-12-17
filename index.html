@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>우리 모임 관리</title>
+<meta name="claude:search" content="소규모 모임용 관리 웹앱입니다. 모임 일정을 공지하고 참석 여부를 체크하면 인원이 자동으로 집계되고, 1/N 정산 금액과 정산자 계좌, 개인별 입금 완료 여부를 확인합니다. 날짜·장소 투표와 자리 랜덤 추첨 기능이 있습니다. 출석부, 회비 정산표, 일정 투표 도구와 비슷합니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbf7f0,#16121b);--ink:light-dark(#1d1b22,#f1ecf4);--mute:light-dark(#6b6472,#a99fb2);
+--band:light-dark(#3a1f4d,#2a1638);--band-ink:#fff;--card:light-dark(#fff,#211b29);--line:light-dark(#e6dfd3,#3a3144);
+--acc:#ff6b4a;--acc-ink:#fff;--ok:light-dark(#1f7a4d,#5fd39a);--no:light-dark(#b3261e,#ff8a80);--soft:light-dark(#f3ece1,#2b2433)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--band);color:var(--band-ink);padding:18px 16px 0}
+.wrap{max-width:960px;margin:0 auto}
+h1{font-size:clamp(26px,6vw,40px);line-height:1.05;margin:0 0 6px;font-weight:700}
+h2{font-size:22px;margin:0 0 12px;line-height:1.2}
+h3{font-size:18px;margin:0 0 8px}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
+.me{display:flex;gap:8px;align-items:center;font-size:15px;white-space:nowrap}
+.me select{background:#ffffff1f;color:#fff;border:1px solid #ffffff55}
+.me select option{color:#000}
+nav{display:flex;gap:2px;overflow-x:auto;margin-top:16px}
+nav button{background:none;border:0;color:#ffffffb3;padding:12px 11px;font:inherit;font-weight:600;border-bottom:3px solid transparent;cursor:pointer;flex:none;min-height:44px}
+nav button[aria-selected=true]{color:#fff;border-color:var(--acc)}
+main{padding:20px 16px 60px}
+.banner{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:14px;margin-bottom:16px}
+.banner.ok{border-color:var(--ok)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+.hero{border:0;background:var(--band);color:#fff;padding:22px}
+.hero .mute{color:#ffffffb3}
+.big{font-size:clamp(40px,12vw,72px);font-weight:700;line-height:1}
+.mute{color:var(--mute);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+input,select,textarea{font:inherit;font-size:16px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px}
+textarea{min-height:90px}
+button.b{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.p{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+button.on-yes{background:var(--ok);border-color:var(--ok);color:#fff}
+button.on-no{background:var(--no);border-color:var(--no);color:#fff}
+button.on-maybe{background:var(--mute);border-color:var(--mute);color:#fff}
+button.sm{min-height:36px;padding:4px 10px;font-size:14px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--soft);border-radius:999px;padding:3px 10px;font-size:14px}
+.chip.yes{background:color-mix(in srgb,var(--ok) 18%,transparent)}
+.chip.paid{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.stat div{background:#ffffff14;border-radius:10px;padding:10px}
+.card .stat div{background:var(--soft)}
+.hero .stat div{background:#ffffff1f}
+.hero .stat .mute{color:#ffffffc0}
+.stat b{display:block;font-size:clamp(17px,5vw,24px);white-space:nowrap}
+table{width:100%;border-collapse:collapse}
+td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;font-size:15px}
+th{font-size:13px;color:var(--mute);font-weight:600}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.bar{height:10px;background:var(--soft);border-radius:5px;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:var(--acc)}
+.list>div{padding:12px 0;border-bottom:1px solid var(--line)}
+.list>div:last-child{border:0}
+.acct{font-size:18px;font-weight:700;letter-spacing:.02em}
+.tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:12px}
+.tbl{background:var(--soft);border-radius:14px;padding:12px}
+.tbl ol{margin:6px 0 0;padding-left:22px}
+.hide{display:none!important}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;z-index:9;max-width:90vw}
+details summary{cursor:pointer;font-weight:600;min-height:32px}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top">
+    <div><h1>우리 모임</h1><div class="mute" style="color:#ffffffb3">공지 · 참석 · 정산 · 투표 · 자리추첨</div></div>
+    <div class="me"><span>내 이름</span><select id="meSel" aria-label="내 이름 선택"></select></div>
+  </div>
+  <nav role="tablist" id="tabs">
+    <button data-t="home" aria-selected="true">모임</button>
+    <button data-t="past">기록</button>
+    <button data-t="money">정산</button>
+    <button data-t="poll">투표</button>
+    <button data-t="seat">자리</button>
+    <button data-t="members">회원</button>
+  </nav>
+</div></header>
+<main class="wrap">
+  <div id="modeBanner" class="banner">불러오는 중…</div>
+
+  <section id="v-home">
+    <div id="nextBox"></div>
+    <div id="otherUpcoming"></div>
+    <details class="card" id="newMeetBox">
+      <summary>새 모임 공지하기</summary>
+      <form id="meetForm" style="margin-top:12px">
+        <div class="grid2">
+          <div><label for="mTitle">모임 이름</label><input id="mTitle" required maxlength="60"></div>
+          <div><label for="mPlace">장소</label><input id="mPlace" maxlength="80"></div>
+          <div><label for="mDate">날짜</label><input id="mDate" type="date" required></div>
+          <div><label for="mTime">시간</label><input id="mTime" type="time"></div>
+        </div>
+        <div style="margin-top:12px"><label for="mMemo">메모</label><textarea id="mMemo" maxlength="500"></textarea></div>
+        <div class="row" style="margin-top:12px"><button class="b p" type="submit">공지 올리기</button></div>
+      </form>
+    </details>
+  </section>
+
+  <section id="v-past" class="hide">
+    <h2>지난 모임 기록</h2>
+    <div id="pastList"></div>
+  </section>
+
+  <section id="v-money" class="hide">
+    <h2>정산</h2>
+    <p class="mute">모임을 고르면 1/N 금액, 정산자 계좌, 입금 현황을 볼 수 있습니다.</p>
+    <div class="card"><label for="moneySel">모임 선택</label><select id="moneySel"></select></div>
+    <div id="moneyBox"></div>
+  </section>
+
+  <section id="v-poll" class="hide">
+    <h2>투표</h2>
+    <div id="pollList"></div>
+    <details class="card">
+      <summary>새 투표 만들기</summary>
+      <form id="pollForm" style="margin-top:12px">
+        <div><label for="pTitle">투표 제목</label><input id="pTitle" required maxlength="80" placeholder="다음 모임 언제가 좋을까요?"></div>
+        <div style="margin-top:12px"><label for="pOpts">선택지 (한 줄에 하나)</label><textarea id="pOpts" required placeholder="1월 9일(토) 저녁 7시 강남&#10;1월 16일(토) 저녁 7시 홍대"></textarea></div>
+        <div class="row" style="margin-top:8px"><input id="pMulti" type="checkbox" style="width:auto;min-height:0" checked><label for="pMulti" style="margin:0">여러 개 선택 허용</label></div>
+        <div class="row" style="margin-top:12px"><button class="b p" type="submit">투표 올리기</button></div>
+      </form>
+    </details>
+  </section>
+
+  <section id="v-seat" class="hide">
+    <h2>자리 랜덤 추첨</h2>
+    <div class="card">
+      <div class="grid2">
+        <div><label for="sMeet">모임 (참석자 자동 불러오기)</label><select id="sMeet"></select></div>
+        <div><label for="sTables">테이블 수</label><input id="sTables" type="number" min="1" max="20" value="3" inputmode="numeric"></div>
+      </div>
+      <div style="margin-top:12px"><label for="sNames">추첨할 이름 (한 줄에 하나, 고쳐도 됨)</label><textarea id="sNames"></textarea></div>
+      <div class="row" style="margin-top:12px"><button class="b p" id="drawBtn" type="button">추첨하기</button><span class="mute" id="sCount"></span></div>
+    </div>
+    <div id="seatResult"></div>
+  </section>
+
+  <section id="v-members" class="hide">
+    <h2>회원 명단</h2>
+    <p class="mute">명단은 관리자 1명만 등록·삭제할 수 있고, 등록하면 모든 회원 화면의 ‘내 이름’ 선택과 참석 목록에 바로 반영됩니다.</p>
+    <div class="card">
+      <p class="mute" id="memCount"></p>
+      <div class="chips" id="memList"></div>
+    </div>
+    <div class="card" id="adminBox">
+      <h3>관리자</h3>
+      <form id="pinForm" class="row"><input id="adminPin" type="password" autocomplete="current-password" placeholder="관리자 비밀번호" style="flex:1 1 200px" required><button class="b p" type="submit" id="pinBtn">관리자 로그인</button></form>
+      <p class="mute" id="pinHint"></p>
+      <form id="memForm" class="row hide" style="margin-top:12px"><input id="memName" maxlength="20" placeholder="추가할 이름" style="flex:1 1 200px" required><button class="b p" type="submit">명단에 추가</button></form>
+      <div class="row hide" id="adminTools" style="margin-top:12px"><button class="b sm" type="button" id="logoutBtn">관리자 로그아웃</button></div>
+    </div>
+  </section>
+</main>
+<div id="toast" class="toast hide" role="status"></div>
+
+<script>
+{
+/* ===== 설정 ===== */
+const SUPA_URL = "https://rewbrmehbweyuxgeoika.supabase.co";
+const SUPA_KEY = "sb_publishable_lzomnvGK8knivec7UTtVWQ_0Fae9X4j";
+const LS = "moim.rows.v1", ME = "moim.me.v1";
+
+/* ===== 정산 계산 (검증 대상 함수) ===== */
+/* 규칙: 1원 단위 올림. 1인 금액 = ceil(총액 ÷ 인원). 차액(걷는 돈 − 총액)은 0원 이상 (인원−1)원 이하 */
+function settle(total, n){
+  total = Math.round(Number(total)); n = Math.floor(Number(n));
+  if(!(total > 0) || !(n > 0)) return null;
+  const per = Math.ceil(total / n);
+  const collected = per * n;
+  return {per, collected, diff: collected - total};
+}
+
+/* ===== 유틸 ===== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const won = n => Number(n).toLocaleString("ko-KR") + "원";
+const uid = p => p + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); };
+const WD = "일월화수목금토";
+const fmtDate = (s, t) => { if(!s) return ""; const [y,m,d] = s.split("-").map(Number); const w = WD[new Date(y, m-1, d).getDay()]; return `${y}년 ${m}월 ${d}일(${w})` + (t ? " " + t : ""); };
+function toast(msg){ const t = $("toast"); t.textContent = msg; t.classList.remove("hide"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add("hide"), 2200); }
+async function copy(text){ try { await navigator.clipboard.writeText(text); toast("복사했습니다"); } catch(e){ toast("복사가 막혔습니다. 길게 눌러 직접 복사해 주세요"); } }
+
+/* ===== 저장소: Supabase 공유 → 실패 시 이 기기 저장 ===== */
+let rows = new Map(), shared = false;
+const H = {apikey: SUPA_KEY, Authorization: "Bearer " + SUPA_KEY, "Content-Type": "application/json"};
+function lsLoad(){ try { return JSON.parse(localStorage.getItem(LS) || "[]"); } catch(e){ return []; } }
+function lsSave(){ try { localStorage.setItem(LS, JSON.stringify([...rows.values()])); } catch(e){} }
+async function remoteAll(){
+  const r = await fetch(SUPA_URL + "/rest/v1/app_rows?select=id,kind,data,updated_at&limit=5000", {headers: H});
+  if(!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+async function put(row){
+  rows.set(row.id, row); render();
+  if(!shared){ lsSave(); return; }
+  try {
+    const r = await fetch(SUPA_URL + "/rest/v1/app_rows", {method:"POST", headers:{...H, Prefer:"resolution=merge-duplicates,return=minimal"}, body: JSON.stringify({id:row.id, kind:row.kind, data:row.data})});
+    if(!r.ok) throw new Error(r.status);
+  } catch(e){ toast("저장 실패: 인터넷 연결을 확인해 주세요"); }
+}
+async function del(id){
+  rows.delete(id); render();
+  if(!shared){ lsSave(); return; }
+  try { const r = await fetch(SUPA_URL + "/rest/v1/app_rows?id=eq." + encodeURIComponent(id), {method:"DELETE", headers:H}); if(!r.ok) throw 0; }
+  catch(e){ toast("삭제 실패: 인터넷 연결을 확인해 주세요"); }
+}
+async function refresh(){
+  if(!shared) return;
+  try { const list = await remoteAll(); rows = new Map(list.map(x => [x.id, x])); render(); } catch(e){}
+}
+async function boot(){
+  try {
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 6000);
+    const r = await fetch(SUPA_URL + "/rest/v1/app_rows?select=id,kind,data,updated_at&limit=5000", {headers:H, signal:ctl.signal});
+    clearTimeout(tm);
+    if(!r.ok) throw 0;
+    rows = new Map((await r.json()).map(x => [x.id, x])); shared = true;
+    $("modeBanner").className = "banner ok";
+    $("modeBanner").textContent = "공유 모드: 링크를 받은 모든 회원이 같은 내용을 봅니다. 10초마다 자동 새로고침됩니다.";
+    setInterval(() => { if(document.visibilityState === "visible") refresh(); }, 10000);
+    document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") refresh(); });
+  } catch(e){
+    rows = new Map(lsLoad().map(x => [x.id, x])); shared = false;
+    $("modeBanner").textContent = "체험 모드: 공유 저장소에 연결하지 못해 이 기기에만 저장됩니다. 다른 회원에게는 보이지 않습니다.";
+  }
+  render(); checkPin();
+}
+
+/* ===== 데이터 조회 ===== */
+const of = k => [...rows.values()].filter(r => r.kind === k);
+const members = () => of("member").map(r => r.data.name).sort((a,b) => a.localeCompare(b, "ko"));
+const meetings = () => of("meeting").map(r => ({id:r.id, ...r.data})).sort((a,b) => (a.date+(a.time||"")).localeCompare(b.date+(b.time||"")));
+const attOf = mid => of("att").filter(r => r.data.m === mid).map(r => r.data);
+const going = mid => attOf(mid).filter(a => a.s === "yes").map(a => a.name).sort((a,b) => a.localeCompare(b,"ko"));
+const paidSet = mid => new Set(of("pay").filter(r => r.data.m === mid && r.data.paid).map(r => r.data.name));
+let me = ""; try { me = localStorage.getItem(ME) || ""; } catch(e){}
+const keyOf = s => encodeURIComponent(s);
+const memId = n => "member:" + n;
+
+/* ===== 렌더 ===== */
+let tab = "home";
+function render(){
+  renderMe(); renderHome(); renderPast(); renderMoneySel(); renderMoney(); renderPolls(); renderSeatSel(); renderMembers();
+}
+function renderMe(){
+  const sel = $("meSel"), list = members();
+  const opts = ['<option value="">선택해 주세요</option>'].concat(list.map(n => `<option ${n===me?"selected":""}>${esc(n)}</option>`));
+  if(me && !list.includes(me)) opts.push(`<option selected>${esc(me)}</option>`);
+  const html = opts.join(""); if(sel.dataset.h !== html){ sel.innerHTML = html; sel.dataset.h = html; }
+}
+function attButtons(mid){
+  const mine = me ? (rows.get("att:" + mid + ":" + keyOf(me)) || {}).data : null;
+  const s = mine ? mine.s : "";
+  const b = (v, t) => `<button class="b ${s===v?"on-"+v:""}" data-act="att" data-m="${esc(mid)}" data-s="${v}">${t}</button>`;
+  return `<div class="row">${b("yes","참석")}${b("maybe","미정")}${b("no","불참")}</div>`;
+}
+function meetStats(mid){
+  const a = attOf(mid), done = new Set(a.map(x => x.name));
+  return {yes:a.filter(x=>x.s==="yes").length, maybe:a.filter(x=>x.s==="maybe").length, no:a.filter(x=>x.s==="no").length, none:members().filter(n => !done.has(n))};
+}
+function noticeText(m){
+  const st = meetStats(m.id);
+  return `[모임 공지] ${m.title}\n일시: ${fmtDate(m.date, m.time)}\n장소: ${m.place || "미정"}` + (m.memo ? `\n${m.memo}` : "") + `\n현재 참석 ${st.yes}명\n참석 체크는 링크에서 해 주세요: ${location.href.split("#")[0]}`;
+}
+function meetCard(m, hero){
+  const st = meetStats(m.id), g = going(m.id);
+  return `<div class="card ${hero?"hero":""}">
+    <div class="mute">${hero?"다음 모임":"예정 모임"}</div>
+    <h2 style="margin-top:4px">${esc(m.title)}</h2>
+    <div>${esc(fmtDate(m.date, m.time))}${m.place?" · "+esc(m.place):""}</div>
+    ${m.memo?`<p class="mute" style="white-space:pre-wrap">${esc(m.memo)}</p>`:""}
+    <div class="stat"><div><span class="mute">참석</span><b>${st.yes}명</b></div><div><span class="mute">미정</span><b>${st.maybe}명</b></div><div><span class="mute">불참</span><b>${st.no}명</b></div></div>
+    ${st.none.length?`<div class="mute" style="margin-bottom:10px">아직 응답 안 함 ${st.none.length}명: ${esc(st.none.join(", "))}</div>`:""}
+    ${me?attButtons(m.id):`<p>맨 위 <b>내 이름</b>에서 본인 이름을 고르면 참석 체크를 할 수 있습니다.</p>`}
+    <div style="margin-top:12px" class="chips">${g.map(n=>`<span class="chip yes">${esc(n)}</span>`).join("") || '<span class="mute">아직 참석자가 없습니다</span>'}</div>
+    <div class="row" style="margin-top:14px">
+      <button class="b sm" data-act="notice" data-m="${esc(m.id)}">카톡 공지 문구 복사</button>
+      <button class="b sm" data-act="goMoney" data-m="${esc(m.id)}">정산 보기</button>
+      <button class="b sm" data-act="delMeet" data-m="${esc(m.id)}">삭제</button>
+    </div></div>`;
+}
+function renderHome(){
+  const up = meetings().filter(m => m.date >= today());
+  $("nextBox").innerHTML = up.length ? meetCard(up[0], true) : `<div class="card hero"><div class="mute">다음 모임</div><h2 style="margin-top:4px">예정된 모임이 없습니다</h2><p class="mute">아래 ‘새 모임 공지하기’에서 일정을 올려 주세요.</p></div>`;
+  $("otherUpcoming").innerHTML = up.slice(1).map(m => meetCard(m, false)).join("");
+}
+function renderPast(){
+  const past = meetings().filter(m => m.date < today()).reverse();
+  if(!past.length){ $("pastList").innerHTML = '<div class="card mute">지난 모임 기록이 아직 없습니다.</div>'; return; }
+  $("pastList").innerHTML = `<div class="card scroll"><table><thead><tr><th>날짜</th><th>모임</th><th class="num">참석</th><th class="num">총액</th><th class="num">1인</th><th class="num">입금</th></tr></thead><tbody>` +
+    past.map(m => { const g = going(m.id), s = settle(m.total, g.length), need = g.filter(n => n !== m.payer), paid = need.filter(n => paidSet(m.id).has(n)).length;
+      return `<tr data-act="goMoney" data-m="${esc(m.id)}" style="cursor:pointer"><td>${esc(m.date)}</td><td>${esc(m.title)}<div class="mute">${esc(g.join(", "))}</div></td><td class="num">${g.length}명</td><td class="num">${m.total?won(m.total):"-"}</td><td class="num">${s?won(s.per):"-"}</td><td class="num">${s?paid+"/"+need.length+"명":"-"}</td></tr>`; }).join("") +
+    `</tbody></table><p class="mute">행을 누르면 정산 화면으로 이동합니다.</p></div>`;
+}
+let moneyId = "";
+function renderMoneySel(){
+  const ms = meetings().reverse(); const sel = $("moneySel");
+  if(!ms.find(m => m.id === moneyId)) moneyId = (ms.find(m => m.date < today()) || ms[0] || {}).id || "";
+  const html = ms.length ? ms.map(m => `<option value="${esc(m.id)}" ${m.id===moneyId?"selected":""}>${esc(m.date)} ${esc(m.title)}</option>`).join("") : '<option value="">모임이 없습니다</option>';
+  if(sel.dataset.h !== html){ sel.innerHTML = html; sel.dataset.h = html; }
+}
+function renderMoney(){
+  const box = $("moneyBox"), m = meetings().find(x => x.id === moneyId);
+  if(!m){ box.innerHTML = ""; return; }
+  if(box.contains(document.activeElement) && document.activeElement.tagName !== "BUTTON") return; // 입력 중엔 다시 그리지 않음
+  const g = going(m.id), s = settle(m.total, g.length), ps = paidSet(m.id);
+  const need = g.filter(n => n !== m.payer), paidN = need.filter(n => ps.has(n)).length;
+  const acct = [m.bank, m.acct, m.holder && "(" + m.holder + ")"].filter(Boolean).join(" ");
+  box.innerHTML = `
+  <div class="card hero">
+    <div class="mute">${esc(fmtDate(m.date, m.time))} · ${esc(m.title)}</div>
+    ${s ? `<div class="mute" style="margin-top:10px">1인당 낼 금액</div><div class="big">${won(s.per)}</div>
+      <div class="mute" style="margin-top:6px">총 ${won(m.total)} ÷ ${g.length}명 · 1원 단위 올림${s.diff?` · 걷는 돈 합계 ${won(s.collected)} (차액 ${s.diff>0?"+":""}${won(s.diff)})`:""}</div>`
+      : `<h2 style="margin-top:8px">${g.length ? "총 사용 금액을 입력하면 1인 금액이 계산됩니다" : "참석자가 0명이라 계산할 수 없습니다"}</h2>`}
+    ${acct ? `<div style="margin-top:14px" class="mute">입금 계좌${m.payer?" · 정산자 "+esc(m.payer):""}</div><div class="acct">${esc(acct)}</div>
+      <div class="row" style="margin-top:8px"><button class="b sm" data-act="copyAcct" data-v="${esc((m.bank||"")+" "+(m.acct||""))}">계좌 복사</button></div>` : ""}
+    ${s ? `<div class="stat"><div><span class="mute">입금 완료</span><b>${paidN}/${need.length}명</b></div><div><span class="mute">남은 인원</span><b>${need.length-paidN}명</b></div><div><span class="mute">남은 금액</span><b>${won((need.length-paidN)*s.per)}</b></div></div>` : ""}
+  </div>
+  ${s ? `<div class="card"><h3>입금 현황</h3><div class="list">${g.map(n => {
+      const isPayer = n === m.payer, p = ps.has(n), mine = n === me;
+      return `<div class="row" style="justify-content:space-between"><span><b>${esc(n)}</b>${mine?' <span class="chip">나</span>':""} ${isPayer?'<span class="mute">정산자 · 입금 불필요</span>':p?'<span class="chip paid">입금 완료</span>':'<span class="mute">미입금</span>'}</span>
+        ${isPayer?"":`<button class="b sm ${p?"on-yes":""}" data-act="pay" data-n="${esc(n)}">${p?"입금 취소":"입금했어요"}</button>`}</div>`; }).join("")}</div>
+      <p class="mute">본인 이름 옆 버튼을 눌러 입금 완료를 표시해 주세요. 정산자가 대신 표시해도 됩니다.</p></div>` : ""}
+  <details class="card" ${s?"":"open"}><summary>정산 정보 입력·수정</summary>
+    <form id="moneyForm" style="margin-top:12px"><div class="grid2">
+      <div><label for="fTotal">총 사용 금액(원)</label><input id="fTotal" type="number" min="0" step="1" inputmode="numeric" value="${esc(m.total||"")}"></div>
+      <div><label for="fPayer">정산자(돈 낸 사람)</label><select id="fPayer"><option value="">선택</option>${g.map(n=>`<option ${n===m.payer?"selected":""}>${esc(n)}</option>`).join("")}</select></div>
+      <div><label for="fBank">은행</label><input id="fBank" maxlength="20" value="${esc(m.bank||"")}"></div>
+      <div><label for="fAcct">계좌번호</label><input id="fAcct" maxlength="30" inputmode="numeric" value="${esc(m.acct||"")}"></div>
+      <div><label for="fHolder">예금주</label><input id="fHolder" maxlength="20" value="${esc(m.holder||"")}"></div>
+    </div><div class="row" style="margin-top:12px"><button class="b p" type="submit">저장</button><span class="mute">참석자는 ‘모임’ 탭의 참석 체크 인원(${g.length}명) 기준입니다.</span></div></form>
+  </details>`;
+}
+function renderPolls(){
+  const ps = of("poll").map(r => ({id:r.id, ...r.data})).sort((a,b) => (b.at||0) - (a.at||0));
+  if(!ps.length){ $("pollList").innerHTML = '<div class="card mute">진행 중인 투표가 없습니다.</div>'; return; }
+  $("pollList").innerHTML = ps.map(p => {
+    const votes = of("vote").filter(v => v.data.p === p.id).map(v => v.data);
+    const voters = votes.length; const myV = votes.find(v => v.name === me);
+    const cnt = p.opts.map((o, i) => votes.filter(v => v.c.includes(i)).map(v => v.name));
+    const max = Math.max(1, ...cnt.map(c => c.length));
+    return `<div class="card"><div class="row" style="justify-content:space-between"><h3>${esc(p.title)}</h3><span class="mute">${voters}명 참여${p.closed?" · 마감":""}${p.multi?" · 복수선택":""}</span></div>
+      <div class="list">${p.opts.map((o,i) => { const on = myV && myV.c.includes(i);
+        return `<div><div class="row" style="justify-content:space-between"><span>${esc(o)}</span><span class="row"><b>${cnt[i].length}표</b>${!p.closed&&me?`<button class="b sm ${on?"on-yes":""}" data-act="vote" data-p="${esc(p.id)}" data-i="${i}">${on?"선택됨":"선택"}</button>`:""}</span></div>
+        <div class="bar"><i style="width:${cnt[i].length/max*100}%"></i></div><div class="mute">${esc(cnt[i].join(", "))}</div></div>`; }).join("")}</div>
+      ${!me?'<p class="mute">내 이름을 선택하면 투표할 수 있습니다.</p>':""}
+      <div class="row" style="margin-top:10px"><button class="b sm" data-act="closePoll" data-p="${esc(p.id)}">${p.closed?"다시 열기":"투표 마감"}</button><button class="b sm" data-act="delPoll" data-p="${esc(p.id)}">삭제</button></div></div>`;
+  }).join("");
+}
+function renderSeatSel(){
+  const ms = meetings().reverse(), sel = $("sMeet");
+  const html = '<option value="">직접 입력</option>' + ms.map(m => `<option value="${esc(m.id)}">${esc(m.date)} ${esc(m.title)} (참석 ${going(m.id).length}명)</option>`).join("");
+  if(sel.dataset.h !== html){ const v = sel.value; sel.innerHTML = html; sel.dataset.h = html; sel.value = v; }
+  const saved = sel.value && rows.get("seat:" + sel.value);
+  if(saved && !$("seatResult").dataset.local) showSeats(saved.data);
+}
+function renderMembers(){
+  const list = members(); $("memCount").textContent = `등록 회원 ${list.length}명`;
+  const canEdit = !!adminPin || !shared;
+  $("memList").innerHTML = list.map(n => `<span class="chip">${esc(n)}${canEdit?` <button class="b sm" style="min-height:28px;padding:0 6px;border:0;background:none" data-act="delMem" data-n="${esc(n)}" aria-label="${esc(n)} 삭제">×</button>`:""}</span>`).join("") || '<span class="mute">등록된 회원이 없습니다. 관리자가 명단을 등록해 주세요.</span>';
+}
+
+/* ===== 자리 추첨 ===== */
+function shuffle(a){ a = a.slice(); for(let i = a.length - 1; i > 0; i--){ const r = new Uint32Array(1); crypto.getRandomValues(r); const j = r[0] % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function deal(names, t){ const s = shuffle(names), out = Array.from({length:t}, () => []); s.forEach((n, i) => out[i % t].push(n)); return out; }
+function showSeats(d){
+  $("seatResult").innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h3>추첨 결과</h3><span class="mute">${esc(new Date(d.at).toLocaleString("ko-KR"))} · ${d.tables.flat().length}명 · 테이블 ${d.tables.length}개</span></div>
+    <div class="tables">${d.tables.map((t,i) => `<div class="tbl"><b>${i+1}번 테이블 · ${t.length}명</b><ol>${t.map(n=>`<li>${esc(n)}</li>`).join("")}</ol></div>`).join("")}</div>
+    <div class="row" style="margin-top:12px"><button class="b sm" data-act="copySeat">결과 복사</button></div></div>`;
+  showSeats.last = d;
+}
+
+/* ===== 이벤트 ===== */
+$("tabs").addEventListener("click", e => { const b = e.target.closest("button"); if(!b) return; tab = b.dataset.t;
+  for(const x of $("tabs").children) x.setAttribute("aria-selected", x === b);
+  for(const s of document.querySelectorAll("main>section")) s.classList.toggle("hide", s.id !== "v-" + tab); });
+function go(t){ $("tabs").querySelector(`[data-t=${t}]`).click(); }
+
+$("meSel").addEventListener("change", e => {
+  let v = e.target.value;
+  me = v; try { localStorage.setItem(ME, me); } catch(err){} render();
+});
+
+$("meetForm").addEventListener("submit", e => { e.preventDefault();
+  const id = uid("mt");
+  put({id, kind:"meeting", data:{title:$("mTitle").value.trim(), date:$("mDate").value, time:$("mTime").value, place:$("mPlace").value.trim(), memo:$("mMemo").value.trim(), at:Date.now()}});
+  e.target.reset(); $("newMeetBox").open = false; toast("공지를 올렸습니다"); });
+
+$("pollForm").addEventListener("submit", e => { e.preventDefault();
+  const opts = $("pOpts").value.split("\n").map(s => s.trim()).filter(Boolean).slice(0, 20);
+  if(opts.length < 2){ toast("선택지를 2개 이상 입력해 주세요"); return; }
+  put({id:uid("pl"), kind:"poll", data:{title:$("pTitle").value.trim(), opts, multi:$("pMulti").checked, closed:false, at:Date.now()}});
+  e.target.reset(); $("pMulti").checked = true; toast("투표를 올렸습니다"); });
+
+/* 관리자: 비밀번호는 서버(DB 함수)에서 검사. 화면에는 메모리에만 보관 */
+let adminPin = "", hasPin = null;
+async function rpc(fn, body){
+  const r = await fetch(SUPA_URL + "/rest/v1/rpc/" + fn, {method:"POST", headers:H, body:JSON.stringify(body)});
+  const j = await r.json().catch(() => null);
+  if(!r.ok) throw new Error((j && j.message) || ("오류 " + r.status));
+  return j;
+}
+async function checkPin(){
+  if(!shared){ hasPin = false; } else { try { hasPin = await rpc("admin_has_pin", {}); } catch(e){ hasPin = null; } }
+  renderAdmin();
+}
+function renderAdmin(){
+  const on = !!adminPin || !shared;
+  $("pinForm").classList.toggle("hide", on); $("memForm").classList.toggle("hide", !on); $("adminTools").classList.toggle("hide", !adminPin);
+  $("pinBtn").textContent = hasPin === false ? "비밀번호 처음 설정" : "관리자 로그인";
+  $("pinHint").textContent = !shared ? "체험 모드에서는 비밀번호 없이 명단을 고칠 수 있습니다."
+    : hasPin === false ? "아직 관리자 비밀번호가 없습니다. 처음 설정한 사람이 관리자가 됩니다(6자 이상)." 
+    : adminPin ? "관리자 로그인 상태입니다. 이름 옆 × 로 삭제할 수 있습니다." : "5번 틀리면 10분간 잠깁니다.";
+  renderMembers();
+}
+$("pinForm").addEventListener("submit", async e => { e.preventDefault();
+  const pin = $("adminPin").value;
+  try {
+    if(hasPin === false){ await rpc("admin_set_pin", {new_pin:pin}); hasPin = true; toast("관리자 비밀번호를 설정했습니다"); }
+    else { const ok = await rpc("admin_verify", {pin}); if(!ok) throw new Error("관리자 비밀번호가 틀렸습니다"); toast("관리자 로그인"); }
+    adminPin = pin; $("adminPin").value = ""; renderAdmin();
+  } catch(err){ toast(err.message); }
+});
+$("logoutBtn").addEventListener("click", () => { adminPin = ""; renderAdmin(); });
+async function memberOp(n, add){
+  if(!shared){ add ? put({id:memId(n), kind:"member", data:{name:n}}) : del(memId(n)); return true; }
+  try { const ok = await rpc("admin_member", {pin:adminPin, member_name:n, do_add:add}); if(!ok) throw new Error("관리자 비밀번호가 틀렸습니다"); await refresh(); return true; }
+  catch(err){ toast(err.message); return false; }
+}
+$("memForm").addEventListener("submit", async e => { e.preventDefault();
+  const n = $("memName").value.trim(); if(!n) return;
+  if(members().includes(n)){ toast("이미 있는 이름입니다"); return; }
+  if(await memberOp(n, true)){ $("memName").value = ""; toast(n + " 추가"); } });
+
+$("moneySel").addEventListener("change", e => { moneyId = e.target.value; renderMoney(); });
+document.addEventListener("submit", e => { if(e.target.id !== "moneyForm") return; e.preventDefault();
+  const r = rows.get(moneyId); if(!r) return;
+  const total = Math.max(0, Math.round(Number($("fTotal").value) || 0));
+  document.activeElement.blur();
+  put({...r, data:{...r.data, total, payer:$("fPayer").value, bank:$("fBank").value.trim(), acct:$("fAcct").value.trim(), holder:$("fHolder").value.trim()}});
+  toast("정산 정보를 저장했습니다"); });
+
+$("sMeet").addEventListener("change", e => { const id = e.target.value; delete $("seatResult").dataset.local;
+  $("sNames").value = id ? going(id).join("\n") : ""; $("seatResult").innerHTML = ""; updCount(); renderSeatSel(); });
+const updCount = () => { const n = $("sNames").value.split("\n").map(s=>s.trim()).filter(Boolean).length; $("sCount").textContent = `대상 ${n}명`; };
+$("sNames").addEventListener("input", updCount);
+$("drawBtn").addEventListener("click", () => {
+  const names = [...new Set($("sNames").value.split("\n").map(s => s.trim()).filter(Boolean))];
+  const t = Math.floor(Number($("sTables").value));
+  if(names.length < 2){ toast("이름을 2명 이상 입력해 주세요"); return; }
+  if(!(t >= 1) || t > names.length){ toast("테이블 수는 1개 이상, 인원수 이하로 입력해 주세요"); return; }
+  const d = {tables:deal(names, t), at:Date.now()};
+  const mid = $("sMeet").value;
+  if(mid){ put({id:"seat:" + mid, kind:"seat", data:d}); delete $("seatResult").dataset.local; } else $("seatResult").dataset.local = "1";
+  showSeats(d); });
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if(!b) return; const a = b.dataset.act;
+  if(a === "att"){ if(!me) return; const id = "att:" + b.dataset.m + ":" + keyOf(me), cur = rows.get(id);
+    if(cur && cur.data.s === b.dataset.s) del(id); else put({id, kind:"att", data:{m:b.dataset.m, name:me, s:b.dataset.s}}); }
+  else if(a === "notice"){ const m = meetings().find(x => x.id === b.dataset.m); if(m) copy(noticeText(m)); }
+  else if(a === "goMoney"){ moneyId = b.dataset.m; go("money"); render(); }
+  else if(a === "delMeet"){ if(b.dataset.armed){ del(b.dataset.m); of("att").concat(of("pay")).filter(r => r.data.m === b.dataset.m).forEach(r => del(r.id)); toast("삭제했습니다"); }
+    else { b.dataset.armed = 1; b.textContent = "한 번 더 누르면 삭제"; setTimeout(() => { b.textContent = "삭제"; delete b.dataset.armed; }, 3000); } }
+  else if(a === "pay"){ const id = "pay:" + moneyId + ":" + keyOf(b.dataset.n), cur = rows.get(id);
+    if(cur && cur.data.paid) del(id); else put({id, kind:"pay", data:{m:moneyId, name:b.dataset.n, paid:true, by:me, at:Date.now()}}); }
+  else if(a === "copyAcct") copy(b.dataset.v.trim());
+  else if(a === "vote"){ if(!me) return; const p = rows.get(b.dataset.p); if(!p) return; const i = Number(b.dataset.i);
+    const id = "vote:" + p.id + ":" + keyOf(me), cur = rows.get(id); let c = cur ? cur.data.c.slice() : [];
+    c = c.includes(i) ? c.filter(x => x !== i) : (p.data.multi ? c.concat(i) : [i]);
+    if(c.length) put({id, kind:"vote", data:{p:p.id, name:me, c}}); else del(id); }
+  else if(a === "closePoll"){ const p = rows.get(b.dataset.p); if(p) put({...p, data:{...p.data, closed:!p.data.closed}}); }
+  else if(a === "delPoll"){ if(b.dataset.armed){ del(b.dataset.p); of("vote").filter(v => v.data.p === b.dataset.p).forEach(v => del(v.id)); }
+    else { b.dataset.armed = 1; b.textContent = "한 번 더 누르면 삭제"; setTimeout(() => { b.textContent = "삭제"; delete b.dataset.armed; }, 3000); } }
+  else if(a === "delMem"){ if(b.dataset.armed) memberOp(b.dataset.n, false); else { b.dataset.armed = 1; b.textContent = "삭제?"; setTimeout(() => { b.textContent = "×"; delete b.dataset.armed; }, 3000); } }
+  else if(a === "copySeat"){ const d = showSeats.last; if(d) copy(d.tables.map((t,i) => `${i+1}번 테이블: ${t.join(", ")}`).join("\n")); }
+});
+
+window.__test = {settle, deal};
+boot();
+}
+</script>
+</body>
+</html>
