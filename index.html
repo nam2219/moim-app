@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>우리 모임 관리</title>
-<meta name="claude:search" content="소규모 모임용 관리 웹앱입니다. 모임 일정을 공지하고 참석 여부를 체크하면 인원이 자동으로 집계되고, 1/N 정산 금액과 정산자 계좌, 개인별 입금 완료 여부를 확인합니다. 날짜·장소 투표와 자리 랜덤 추첨 기능이 있습니다. 출석부, 회비 정산표, 일정 투표 도구와 비슷합니다.">
+<meta name="claude:search" content="소규모 모임용 관리 웹앱입니다. 모임 일정을 공지하고 참석 여부를 체크하면 인원이 자동으로 집계되고, 1/N 정산 금액과 정산자, 개인별 입금 완료 여부를 확인합니다. 날짜·장소 투표와 자리 랜덤 추첨 기능이 있습니다. 출석부, 회비 정산표, 일정 투표 도구와 비슷합니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -119,7 +119,7 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 
   <section id="v-money" class="hide">
     <h2>정산</h2>
-    <p class="mute">모임을 고르면 1/N 금액, 정산자 계좌, 입금 현황을 볼 수 있습니다.</p>
+    <p class="mute">모임을 고르면 1/N 금액, 정산자, 입금 현황을 볼 수 있습니다.</p>
     <div class="card"><label for="moneySel">모임 선택</label><select id="moneySel"></select></div>
     <div id="moneyBox"></div>
   </section>
@@ -322,15 +322,13 @@ function renderMoney(){
   if(box.contains(document.activeElement) && document.activeElement.tagName !== "BUTTON") return; // 입력 중엔 다시 그리지 않음
   const g = going(m.id), s = settle(m.total, g.length), ps = paidSet(m.id);
   const need = g.filter(n => n !== m.payer), paidN = need.filter(n => ps.has(n)).length;
-  const acct = [m.bank, m.acct, m.holder && "(" + m.holder + ")"].filter(Boolean).join(" ");
   box.innerHTML = `
   <div class="card hero">
     <div class="mute">${esc(fmtDate(m.date, m.time))} · ${esc(m.title)}</div>
     ${s ? `<div class="mute" style="margin-top:10px">1인당 낼 금액</div><div class="big">${won(s.per)}</div>
       <div class="mute" style="margin-top:6px">총 ${won(m.total)} ÷ ${g.length}명 · 1원 단위 올림${s.diff?` · 걷는 돈 합계 ${won(s.collected)} (차액 ${s.diff>0?"+":""}${won(s.diff)})`:""}</div>`
       : `<h2 style="margin-top:8px">${g.length ? "총 사용 금액을 입력하면 1인 금액이 계산됩니다" : "참석자가 0명이라 계산할 수 없습니다"}</h2>`}
-    ${acct ? `<div style="margin-top:14px" class="mute">입금 계좌${m.payer?" · 정산자 "+esc(m.payer):""}</div><div class="acct">${esc(acct)}</div>
-      <div class="row" style="margin-top:8px"><button class="b sm" data-act="copyAcct" data-v="${esc((m.bank||"")+" "+(m.acct||""))}">계좌 복사</button></div>` : ""}
+    ${m.payer ? `<div style="margin-top:14px" class="mute">정산자</div><div class="acct">${esc(m.payer)}</div><div class="mute">입금 계좌는 정산자가 카톡으로 따로 안내합니다.</div>` : ""}
     ${s ? `<div class="stat"><div><span class="mute">입금 완료</span><b>${paidN}/${need.length}명</b></div><div><span class="mute">남은 인원</span><b>${need.length-paidN}명</b></div><div><span class="mute">남은 금액</span><b>${won((need.length-paidN)*s.per)}</b></div></div>` : ""}
   </div>
   ${s ? `<div class="card"><h3>입금 현황</h3><div class="list">${g.map(n => {
@@ -342,9 +340,6 @@ function renderMoney(){
     <form id="moneyForm" style="margin-top:12px"><div class="grid2">
       <div><label for="fTotal">총 사용 금액(원)</label><input id="fTotal" type="number" min="0" step="1" inputmode="numeric" value="${esc(m.total||"")}"></div>
       <div><label for="fPayer">정산자(돈 낸 사람)</label><select id="fPayer"><option value="">선택</option>${g.map(n=>`<option ${n===m.payer?"selected":""}>${esc(n)}</option>`).join("")}</select></div>
-      <div><label for="fBank">은행</label><input id="fBank" maxlength="20" value="${esc(m.bank||"")}"></div>
-      <div><label for="fAcct">계좌번호</label><input id="fAcct" maxlength="30" inputmode="numeric" value="${esc(m.acct||"")}"></div>
-      <div><label for="fHolder">예금주</label><input id="fHolder" maxlength="20" value="${esc(m.holder||"")}"></div>
     </div><div class="row" style="margin-top:12px"><button class="b p" type="submit">저장</button><span class="mute">참석자는 ‘모임’ 탭의 참석 체크 인원(${g.length}명) 기준입니다.</span></div></form>
   </details>`;
 }
@@ -454,7 +449,8 @@ document.addEventListener("submit", e => { if(e.target.id !== "moneyForm") retur
   const r = rows.get(moneyId); if(!r) return;
   const total = Math.max(0, Math.round(Number($("fTotal").value) || 0));
   document.activeElement.blur();
-  put({...r, data:{...r.data, total, payer:$("fPayer").value, bank:$("fBank").value.trim(), acct:$("fAcct").value.trim(), holder:$("fHolder").value.trim()}});
+  const {bank, acct, holder, ...rest} = r.data; /* 예전 계좌 값은 저장 시 지움 */
+  put({...r, data:{...rest, total, payer:$("fPayer").value}});
   toast("정산 정보를 저장했습니다"); });
 
 $("sMeet").addEventListener("change", e => { const id = e.target.value; delete $("seatResult").dataset.local;
@@ -481,7 +477,6 @@ document.addEventListener("click", e => {
     else { b.dataset.armed = 1; b.textContent = "한 번 더 누르면 삭제"; setTimeout(() => { b.textContent = "삭제"; delete b.dataset.armed; }, 3000); } }
   else if(a === "pay"){ const id = "pay:" + moneyId + ":" + keyOf(b.dataset.n), cur = rows.get(id);
     if(cur && cur.data.paid) del(id); else put({id, kind:"pay", data:{m:moneyId, name:b.dataset.n, paid:true, by:me, at:Date.now()}}); }
-  else if(a === "copyAcct") copy(b.dataset.v.trim());
   else if(a === "vote"){ if(!me) return; const p = rows.get(b.dataset.p); if(!p) return; const i = Number(b.dataset.i);
     const id = "vote:" + p.id + ":" + keyOf(me), cur = rows.get(id); let c = cur ? cur.data.c.slice() : [];
     c = c.includes(i) ? c.filter(x => x !== i) : (p.data.multi ? c.concat(i) : [i]);
