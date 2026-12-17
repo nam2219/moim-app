@@ -138,8 +138,9 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
         <div class="sec">날짜 후보</div>
         <div id="pDates"></div>
         <button class="b sm" type="button" id="pAddDate">+ 날짜 후보 추가</button>
-        <div class="sec">장소 후보 (한 줄에 하나)</div>
-        <textarea id="pPlaces" aria-label="장소 후보"></textarea>
+        <div class="sec">장소 후보</div>
+        <div id="pPlaces"></div>
+        <button class="b sm" type="button" id="pAddPlace">+ 장소 후보 추가</button>
         <div class="row" style="margin-top:12px"><button class="b p" type="submit">투표 올리기</button></div>
         <p class="mute">날짜와 장소는 각각 여러 개 고를 수 있습니다. 후보는 날짜만, 장소만 넣어도 됩니다.</p>
       </form>
@@ -414,14 +415,22 @@ function addDateRow(d = "", t = ""){
   row.children[0].value = d; row.children[1].value = t; row.children[2].onclick = () => row.remove();
   $("pDates").appendChild(row);
 }
-addDateRow(); addDateRow();
+function addPlaceRow(v = ""){
+  if($("pPlaces").children.length >= 10){ toast("장소 후보는 10개까지입니다"); return; }
+  const row = document.createElement("div"); row.className = "row"; row.style.marginBottom = "8px";
+  row.innerHTML = `<input type="text" maxlength="40" style="flex:1 1 200px" aria-label="장소" placeholder="예: 강남역 고깃집"><button class="b sm" type="button" aria-label="이 후보 빼기">빼기</button>`;
+  row.children[0].value = v; row.children[1].onclick = () => row.remove();
+  $("pPlaces").appendChild(row);
+}
+addDateRow(); addDateRow(); addPlaceRow(); addPlaceRow();
+$("pAddPlace").addEventListener("click", () => addPlaceRow());
 $("pAddDate").addEventListener("click", () => addDateRow());
 $("pollForm").addEventListener("submit", e => { e.preventDefault();
   const dates = [...$("pDates").children].map(r => ({d:r.children[0].value, t:r.children[1].value})).filter(x => x.d);
-  const places = $("pPlaces").value.split("\n").map(s => s.trim()).filter(Boolean).slice(0, 15);
+  const places = [...$("pPlaces").children].map(r => r.children[0].value.trim()).filter(Boolean);
   if(!dates.length && !places.length){ toast("날짜나 장소 후보를 1개 이상 넣어 주세요"); return; }
   put({id:uid("pl"), kind:"poll", data:{title:$("pTitle").value.trim(), dates, places, closed:false, at:Date.now()}});
-  e.target.reset(); $("pDates").innerHTML = ""; addDateRow(); addDateRow(); $("pollBox").open = false; toast("투표를 올렸습니다"); });
+  e.target.reset(); $("pDates").innerHTML = ""; $("pPlaces").innerHTML = ""; addDateRow(); addDateRow(); addPlaceRow(); addPlaceRow(); $("pollBox").open = false; toast("투표를 올렸습니다"); });
 
 $("memForm").addEventListener("submit", e => { e.preventDefault();
   const n = $("memName").value.trim(); if(!n) return;
