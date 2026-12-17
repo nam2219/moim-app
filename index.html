@@ -329,7 +329,7 @@ function moneyHTML(m){
       ${ri===0?`<div class="row" style="margin-top:8px"><button class="b sm" type="button" data-act="followAtt">참석 체크 인원으로 되돌리기</button></div>`:""}
       <div class="row" style="margin-top:12px"><button class="b p" type="submit">저장</button></div>
     </form>` : ""}
-    ${names.length ? `<div class="sec">사람별 합계</div><div class="scroll"><table><thead><tr><th>이름</th>${rs.map((_,i)=>`<th class="num">${i+1}차</th>`).join("")}<th class="num">합계</th><th>입금</th></tr></thead><tbody>
+    ${names.length ? `<div class="sec">사람별 합계</div><div class="scroll"><table><thead><tr><th>이름</th>${rs.map((r,i)=>`<th class="num" style="white-space:normal">${i+1}차${r.payer?`<br>(${esc(r.payer)})`:"<br>(정산자 미정)"}</th>`).join("")}<th class="num">합계</th><th>입금</th></tr></thead><tbody>
       ${names.map(n => { const d = dues[n], sum = d.reduce((a,x)=>a+x.per,0);
         return `<tr><td>${esc(n)}${n===me?" (나)":""}</td>${rs.map((_,i)=>{ const x = d.find(y=>y.r===i); return `<td class="num">${x?won(x.per)+(isPaid(m.id,i,n)?" ✓":""):"-"}</td>`; }).join("")}<td class="num"><b>${won(sum)}</b></td><td>${(() => { const all = d.every(x => isPaid(m.id, x.r, n));
           return `<button class="b sm ${all?"on-yes":""}" data-act="payAll" data-n="${esc(n)}">${all?"완료":"입금"}</button>`; })()}</td></tr>`; }).join("")}
