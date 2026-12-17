@@ -314,8 +314,8 @@ function moneyHTML(m){
       <div class="mute" style="margin-top:4px">총 ${won(r.total)} ÷ ${r.people.length}명${s.diff?` · 걷는 돈 합계 ${won(s.collected)} (차액 +${won(s.diff)})`:""}${r.payer?` · 정산자 <b>${esc(r.payer)}</b>`:""}</div>
       <div class="stat"><div><span class="mute">입금 완료</span><b>${paidN}/${need.length}명</b></div><div><span class="mute">남은 인원</span><b>${need.length-paidN}명</b></div><div><span class="mute">남은 금액</span><b>${won((need.length-paidN)*s.per)}</b></div></div>
       <div class="list">${r.people.map(n => { const p = isPaid(m.id, ri, n), pay = n === r.payer;
-        return `<div class="row between"><span><b>${esc(n)}</b>${n===me?' <span class="chip">나</span>':""} ${pay?'<span class="mute">정산자 · 입금 불필요</span>':p?'<span class="chip paid">입금 완료</span>':'<span class="mute">미입금</span>'}</span>${pay?"":`<button class="b sm ${p?"on-yes":""}" data-act="pay" data-n="${esc(n)}">${p?"입금 취소":"입금했어요"}</button>`}</div>`; }).join("")}</div>
-      <p class="mute">계좌는 정산자가 카톡으로 따로 안내합니다. 본인 이름 옆 버튼으로 입금 완료를 표시해 주세요.</p>`
+        return `<div class="row between"><span><b>${esc(n)}</b>${n===me?' <span class="chip">나</span>':""} ${pay?'<span class="mute">정산자 · 입금 불필요</span>':p?'<span class="chip paid">입금 완료</span>':'<span class="mute">미입금</span>'}</span></div>`; }).join("")}</div>
+      <p class="mute">입금 표시는 아래 ‘사람별 합계’에서 한 번에 합니다. 계좌는 정산자가 카톡으로 따로 안내합니다.</p>`
     : `<p>${r.people.length ? "아래 ‘차수 정보 입력’에서 총 사용 금액을 넣으면 1인 금액이 계산됩니다." : `${ri+1}차 참석자가 0명입니다. ${ri===0?"참석 체크를 하거나 ":""}아래에서 참석자를 골라 주세요.`}</p>`}
     <div class="row" style="margin-top:6px"><button class="b sm" data-act="toggleEdit">${ui.edit?"입력 닫기":"차수 정보 입력·수정"}</button>${ri>0&&ri===rs.length-1?`<button class="b sm" data-act="delRound">${ri+1}차 삭제</button>`:""}</div>
     ${ui.edit ? `<form id="roundForm" style="margin-top:12px">
@@ -329,10 +329,11 @@ function moneyHTML(m){
       ${ri===0?`<div class="row" style="margin-top:8px"><button class="b sm" type="button" data-act="followAtt">참석 체크 인원으로 되돌리기</button></div>`:""}
       <div class="row" style="margin-top:12px"><button class="b p" type="submit">저장</button></div>
     </form>` : ""}
-    ${names.length ? `<div class="sec">사람별 합계</div><div class="scroll"><table><thead><tr><th>이름</th>${rs.map((_,i)=>`<th class="num">${i+1}차</th>`).join("")}<th class="num">합계</th></tr></thead><tbody>
+    ${names.length ? `<div class="sec">사람별 합계</div><div class="scroll"><table><thead><tr><th>이름</th>${rs.map((_,i)=>`<th class="num">${i+1}차</th>`).join("")}<th class="num">합계</th><th>입금</th></tr></thead><tbody>
       ${names.map(n => { const d = dues[n], sum = d.reduce((a,x)=>a+x.per,0);
-        return `<tr><td>${esc(n)}${n===me?" (나)":""}</td>${rs.map((_,i)=>{ const x = d.find(y=>y.r===i); return `<td class="num">${x?won(x.per)+(isPaid(m.id,i,n)?" ✓":""):"-"}</td>`; }).join("")}<td class="num"><b>${won(sum)}</b></td></tr>`; }).join("")}
-      </tbody></table></div><p class="mute">✓ = 입금 완료. 각 차수의 정산자는 그 차수 금액을 내지 않습니다.</p>` : ""}
+        return `<tr><td>${esc(n)}${n===me?" (나)":""}</td>${rs.map((_,i)=>{ const x = d.find(y=>y.r===i); return `<td class="num">${x?won(x.per)+(isPaid(m.id,i,n)?" ✓":""):"-"}</td>`; }).join("")}<td class="num"><b>${won(sum)}</b></td><td>${(() => { const all = d.every(x => isPaid(m.id, x.r, n));
+          return `<button class="b sm ${all?"on-yes":""}" data-act="payAll" data-n="${esc(n)}">${all?"완료":"입금"}</button>`; })()}</td></tr>`; }).join("")}
+      </tbody></table></div><p class="mute">합계 금액을 한 번에 보낸 뒤 ‘입금’을 누르면 모든 차수가 입금 완료로 바뀝니다. 다시 누르면 취소됩니다. ✓ = 입금 완료, 각 차수 정산자는 그 차수 금액을 내지 않습니다.${new Set(rs.map(r=>r.payer).filter(Boolean)).size > 1 ? " <b>차수마다 정산자가 달라서 합계를 한 사람에게 보내면 정산자끼리 따로 나눠야 합니다.</b>" : ""}</p>` : ""}
     ${myDues.length ? `<div class="card" style="background:var(--soft);border:0;margin:12px 0 0"><b>내가 보낼 돈</b>${myDues.map(x=>`<div class="row between"><span>${x.r+1}차 → ${esc(x.payer||"정산자 미정")}</span><span>${won(x.per)} ${isPaid(m.id,x.r,me)?'<span class="chip paid">완료</span>':""}</span></div>`).join("")}<div class="row between" style="margin-top:6px"><b>합계</b><b>${won(myDues.reduce((a,x)=>a+x.per,0))}</b></div></div>` : ""}
   </div>`;
 }
@@ -466,6 +467,11 @@ document.addEventListener("click", e => {
     of("pay").filter(r => r.data.m === m.id && r.data.r === i).forEach(r => del(r.id)); ui.round = rs.length - 1; ui.edit = false; saveRounds(rs); });
   else if(a === "toggleEdit"){ ui.edit = !ui.edit; renderDetail(); }
   else if(a === "followAtt" && m){ const rs = rawRounds(m); rs[0].people = null; saveRounds(rs); ui.edit = true; toast("1차 참석자를 참석 체크 인원으로 되돌렸습니다"); }
+  else if(a === "payAll" && m){ const n = b.dataset.n, d = personDues(roundsOf(m))[n] || [], all = d.every(x => isPaid(m.id, x.r, n));
+    d.forEach(x => { const id = payId(m.id, x.r, n), old = "pay:" + m.id + ":" + encodeURIComponent(n);
+      if(all){ if(rows.has(id)) del(id); if(x.r === 0 && rows.has(old)) del(old); }
+      else if(!isPaid(m.id, x.r, n)) put({id, kind:"pay", data:{m:m.id, r:x.r, name:n, paid:true, by:me, at:Date.now()}}); });
+    toast(all ? n + " 입금 취소" : n + " 입금 완료"); }
   else if(a === "pay" && m){ const id = payId(m.id, ui.round, b.dataset.n), old = "pay:" + m.id + ":" + encodeURIComponent(b.dataset.n);
     if(isPaid(m.id, ui.round, b.dataset.n)){ del(id); if(ui.round === 0 && rows.has(old)) del(old); }
     else put({id, kind:"pay", data:{m:m.id, r:ui.round, name:b.dataset.n, paid:true, by:me, at:Date.now()}}); }
