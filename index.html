@@ -251,7 +251,7 @@ const rawRounds = m => roundsOf(m).map(r => ({label:r.label, total:r.total, paye
 let me = ""; try { me = localStorage.getItem(ME) || ""; } catch(e){}
 
 /* ===== 화면 상태 ===== */
-const ui = {tab:"meet", mid:"", round:0, edit:false, seatSrc:0, seatTables:1};
+const ui = {tab:"meet", mid:"", round:0, edit:false, seatSrc:0, seatOut:[], seatTables:1};
 
 /* ===== 렌더 ===== */
 function render(){ renderMe(); renderMeetSel(); renderDetail(); renderPast(); renderPolls(); renderMembers(); }
@@ -264,7 +264,7 @@ function renderMe(){
 }
 function renderMeetSel(){
   const ms = meetings(), t = today(), up = ms.filter(m => m.date >= t), past = ms.filter(m => m.date < t).reverse();
-  if(!ms.find(m => m.id === ui.mid)) { ui.mid = (up[0] || past[0] || {}).id || ""; ui.round = 0; ui.edit = false; ui.seatSrc = 0; }
+  if(!ms.find(m => m.id === ui.mid)) { ui.mid = (up[0] || past[0] || {}).id || ""; ui.round = 0; ui.edit = false; ui.seatSrc = 0; ui.seatOut = []; }
   const o = m => `<option value="${esc(m.id)}" ${m.id===ui.mid?"selected":""}>${esc(m.date)} ${esc(m.title)}</option>`;
   setHTML($("meetSel"), ms.length ? (up.length?`<optgroup label="예정 모임">${up.map(o).join("")}</optgroup>`:"") + (past.length?`<optgroup label="지난 모임">${past.map(o).join("")}</optgroup>`:"") : '<option value="">모임이 없습니다</option>');
 }
@@ -337,7 +337,7 @@ function moneyHTML(m){
     ${myDues.length ? `<div class="card" style="background:var(--soft);border:0;margin:12px 0 0"><b>내가 보낼 돈</b>${myDues.map(x=>`<div class="row between"><span>${x.r+1}차 → ${esc(x.payer||"정산자 미정")}</span><span>${won(x.per)} ${isPaid(m.id,x.r,me)?'<span class="chip paid">완료</span>':""}</span></div>`).join("")}<div class="row between" style="margin-top:6px"><b>합계</b><b>${won(myDues.reduce((a,x)=>a+x.per,0))}</b></div></div>` : ""}
   </div>`;
 }
-function seatPeople(m){ const rs = roundsOf(m); if(ui.seatSrc > rs.length) ui.seatSrc = 0; return ui.seatSrc === 0 ? going(m.id) : rs[ui.seatSrc-1].people; }
+function seatPeople(m){ const rs = roundsOf(m); if(ui.seatSrc > rs.length) ui.seatSrc = 0 ; return (ui.seatSrc === 0 ? going(m.id) : rs[ui.seatSrc-1].people).filter(n => !ui.seatOut.includes(n)); }
 function seatHTML(m){
   const rs = roundsOf(m), saved = rows.get("seat:" + m.id), ppl = seatPeople(m);
   const src = rs.length > 1 || (rs[0] && !rs[0].follow) ? `<div class="seg" style="margin-bottom:8px"><button class="b sm" aria-pressed="${ui.seatSrc===0}" data-act="seatSrc" data-i="0">참석 체크 인원</button>${rs.map((_,i)=>`<button class="b sm" aria-pressed="${ui.seatSrc===i+1}" data-act="seatSrc" data-i="${i+1}">${i+1}차 참석자</button>`).join("")}</div>` : "";
@@ -346,7 +346,8 @@ function seatHTML(m){
     <div class="mute" style="margin-bottom:6px">${esc(fmtDate(m.date, m.time))} · ${esc(m.title)} 참석자를 그대로 불러옵니다.</div>
     ${src}
     <div class="sec" style="margin-top:4px">추첨 대상 ${ppl.length}명</div>
-    <div class="chips">${ppl.map(n=>`<span class="chip">${esc(n)}</span>`).join("") || '<span class="mute">참석자가 없습니다. 위에서 참석 체크를 먼저 해 주세요.</span>'}</div>
+    <div class="chips">${ppl.map(n=>`<span class="chip">${esc(n)} <button class="b sm" style="min-height:28px;padding:0 6px;border:0;background:none" data-act="seatOut" data-n="${esc(n)}" aria-label="${esc(n)} 추첨에서 빼기">×</button></span>`).join("") || '<span class="mute">추첨 대상이 없습니다.</span>'}</div>
+    ${ui.seatOut.length?`<div class="row" style="margin-top:8px"><span class="mute">뺀 사람 ${ui.seatOut.length}명: ${esc(ui.seatOut.join(", "))}</span><button class="b sm" data-act="seatBack">모두 되돌리기</button></div>`:""}
     <div class="row" style="margin-top:12px"><div style="flex:0 1 140px"><label for="sTables">테이블 수</label><input id="sTables" type="number" min="1" max="20" inputmode="numeric" value="${ui.seatTables}"></div>
     <button class="b p" type="button" data-act="draw" style="align-self:end">추첨하기</button></div>
     ${saved ? seatResult(saved.data) : ""}
@@ -401,13 +402,13 @@ function go(t){ ui.tab = t; for(const x of $("tabs").children) x.setAttribute("a
   for(const s of document.querySelectorAll("main>section")) s.classList.toggle("hide", s.id !== "v-" + t); }
 $("tabs").addEventListener("click", e => { const b = e.target.closest("button"); if(b) go(b.dataset.t); });
 $("meSel").addEventListener("change", e => { me = e.target.value; try { localStorage.setItem(ME, me); } catch(err){} render(); });
-$("meetSel").addEventListener("change", e => { ui.mid = e.target.value; ui.round = 0; ui.edit = false; ui.seatSrc = 0; render(); });
+$("meetSel").addEventListener("change", e => { ui.mid = e.target.value; ui.round = 0; ui.edit = false; ui.seatSrc = 0; ui.seatOut = []; render(); });
 $("newMeetBtn").addEventListener("click", () => { $("newMeetBox").classList.remove("hide"); $("mTitle").focus(); });
 $("newMeetCancel").addEventListener("click", () => $("newMeetBox").classList.add("hide"));
 $("meetForm").addEventListener("submit", e => { e.preventDefault();
   const id = uid("mt");
   put({id, kind:"meeting", data:{title:$("mTitle").value.trim(), date:$("mDate").value, time:$("mTime").value, place:$("mPlace").value.trim(), memo:$("mMemo").value.trim(), at:Date.now()}});
-  e.target.reset(); $("newMeetBox").classList.add("hide"); ui.mid = id; ui.round = 0; ui.seatSrc = 0; render(); toast("공지를 올렸습니다"); });
+  e.target.reset(); $("newMeetBox").classList.add("hide"); ui.mid = id; ui.round = 0; ui.seatSrc = 0; ui.seatOut = []; render(); toast("공지를 올렸습니다"); });
 
 /* 투표 만들기: 날짜 후보 행 */
 function addDateRow(d = "", t = ""){
@@ -475,7 +476,9 @@ document.addEventListener("click", e => {
   else if(a === "pay" && m){ const id = payId(m.id, ui.round, b.dataset.n), old = "pay:" + m.id + ":" + encodeURIComponent(b.dataset.n);
     if(isPaid(m.id, ui.round, b.dataset.n)){ del(id); if(ui.round === 0 && rows.has(old)) del(old); }
     else put({id, kind:"pay", data:{m:m.id, r:ui.round, name:b.dataset.n, paid:true, by:me, at:Date.now()}}); }
-  else if(a === "seatSrc"){ ui.seatSrc = Number(b.dataset.i); renderDetail(); }
+  else if(a === "seatSrc"){ ui.seatSrc = Number(b.dataset.i); ui.seatOut = []; renderDetail(); }
+  else if(a === "seatOut"){ ui.seatOut.push(b.dataset.n); renderDetail(); }
+  else if(a === "seatBack"){ ui.seatOut = []; renderDetail(); }
   else if(a === "draw" && m){
     const names = [...new Set(seatPeople(m))], t = Math.floor(Number(ui.seatTables));
     if(names.length < 2){ toast("추첨 대상이 2명 이상이어야 합니다"); return; }
@@ -484,7 +487,7 @@ document.addEventListener("click", e => {
   else if(a === "copySeat" && m){ const d = (rows.get("seat:" + m.id) || {}).data; if(!d) return;
     copy(d.tables.length === 1 ? "[자리 순서] 1번부터 오른쪽으로\n" + d.tables[0].map((n,k) => `${k+1}. ${n}`).join("\n")
       : d.tables.map((t,i) => `${i+1}번 테이블: ` + t.map((n,k) => `${k+1}.${n}`).join(" ")).join("\n")); }
-  else if(a === "open"){ ui.mid = b.dataset.m; ui.round = 0; ui.edit = false; ui.seatSrc = 0; go("meet"); render(); scrollTo(0, 0); }
+  else if(a === "open"){ ui.mid = b.dataset.m; ui.round = 0; ui.edit = false; ui.seatSrc = 0; ui.seatOut = []; go("meet"); render(); scrollTo(0, 0); }
   else if(a === "vote" && me){ const p = rows.get(b.dataset.p); if(!p) return; const i = Number(b.dataset.i), k = b.dataset.k;
     const id = "vote:" + p.id + ":" + encodeURIComponent(me), cur = rows.get(id), v = cur ? {d:[], pl:[], ...cur.data} : {p:p.id, name:me, d:[], pl:[]};
     v[k] = v[k].includes(i) ? v[k].filter(x => x !== i) : v[k].concat(i);
